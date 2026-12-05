@@ -1,16 +1,35 @@
 """Exact-score and query-work regression tests against the installed library."""
 import importlib.util
+import os
 from pathlib import Path
 import re
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('keyword_adapter', ROOT / 'codex-profile/mac/hooks/graph_skill_index.py')
+spec = importlib.util.spec_from_file_location('keyword_adapter', Path(os.environ.get('GRAPH_HOOKS', str(ROOT / 'codex-profile/mac/hooks'))) / 'graph_skill_index.py')
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
 
 class KeywordAccelerationTests(unittest.TestCase):
+    def test_query_only_early_returns_do_not_call_helpers_per_candidate(self):
+        from graph_tool_call.retrieval.keyword import BM25Scorer
+        from graph_tool_call.core.tool import ToolSchema
+        from graph_tool_call.retrieval.engine import RetrievalEngine
+        tools = {f'tool_{i}': ToolSchema(name=f'tool_{i}', description='search documents') for i in range(300)}
+        original = BM25Scorer._semantic_phrase_multiplier
+        query = 'debug Python performance regression 搜索文件'
+        expected = [original(query, name, tool) for name, tool in tools.items()]
+        try:
+            adapter._accelerate_keyword_scoring(RetrievalEngine(None, tools))
+            with patch.object(BM25Scorer, '_route_planning_phrase_multiplier', wraps=BM25Scorer._route_planning_phrase_multiplier) as route, patch.object(BM25Scorer, '_korean_business_phrase_multiplier', wraps=BM25Scorer._korean_business_phrase_multiplier) as korean:
+                actual = [BM25Scorer._semantic_phrase_multiplier(query, name, tool) for name, tool in tools.items()]
+                self.assertEqual(actual, expected)
+                self.assertEqual(route.call_count, 0)
+                self.assertEqual(korean.call_count, 0)
+        finally:
+            adapter._restore_keyword_interpretation()
+
     def test_specialization_preserves_nested_guards_and_non_boolean_facts(self):
         def fixture(query, tool_name, tool):
             q = query.lower()

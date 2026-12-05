@@ -1,0 +1,623 @@
+{
+  "scope": "same immutable graph, full returned records; in-process queue experiments, not socket latency or agent solution quality",
+  "burst": {
+    "schema": "graph-reuse-comparison/v1",
+    "graphSha256": "4aead692b38e409592edca70229ef197d3c8e96c5d514364eea4880728f1fde6",
+    "baselineSourceSha256": "8682e7018b3cd5bfff3ccff4f7a21972de46eea2341f00869a8ad1e2e97a94c8",
+    "candidateSourceSha256": "725b330650d9623db2441dffdad1d7a873e4eaf986dde8edc0957f27e5196065",
+    "pattern": "burst",
+    "long": false,
+    "fullResultsEqual": true,
+    "waves": [
+      {
+        "variant": "baseline-first",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 6.712146083499647,
+        "p95Seconds": 13.076391249998778,
+        "wallSeconds": 13.727884750000158,
+        "cpuSeconds": 12.769005
+      },
+      {
+        "variant": "candidate-first",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 5.8643328750004,
+        "p95Seconds": 10.099148332999903,
+        "wallSeconds": 10.846781416999875,
+        "cpuSeconds": 9.463331999999994
+      },
+      {
+        "variant": "baseline-A",
+        "workers": 1,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 5.77523656250014,
+        "p95Seconds": 11.660708625000552,
+        "wallSeconds": 12.751917458001117,
+        "cpuSeconds": 11.073037
+      },
+      {
+        "variant": "candidate-B",
+        "workers": 1,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 4.916279645999566,
+        "p95Seconds": 8.574056166000446,
+        "wallSeconds": 9.123429875000511,
+        "cpuSeconds": 8.020963000000009
+      },
+      {
+        "variant": "candidate-B2",
+        "workers": 1,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 4.895437396000489,
+        "p95Seconds": 8.974037833000693,
+        "wallSeconds": 10.104792374999306,
+        "cpuSeconds": 8.133054000000001
+      },
+      {
+        "variant": "baseline-A2",
+        "workers": 1,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 5.571392437500435,
+        "p95Seconds": 9.885559874999672,
+        "wallSeconds": 10.870785457998863,
+        "cpuSeconds": 10.319468
+      },
+      {
+        "variant": "baseline-A",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 5.510588874999485,
+        "p95Seconds": 11.043097291998492,
+        "wallSeconds": 12.081351124999856,
+        "cpuSeconds": 11.212052
+      },
+      {
+        "variant": "candidate-B",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 4.300894958500066,
+        "p95Seconds": 7.378592541999751,
+        "wallSeconds": 8.110876583999925,
+        "cpuSeconds": 7.8039559999999994
+      },
+      {
+        "variant": "candidate-B2",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 3.4245772084996133,
+        "p95Seconds": 6.862064165999982,
+        "wallSeconds": 8.088445375000447,
+        "cpuSeconds": 7.56580799999999
+      },
+      {
+        "variant": "baseline-A2",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 6.312243166999906,
+        "p95Seconds": 12.214477332998285,
+        "wallSeconds": 13.204911749999155,
+        "cpuSeconds": 11.534788000000006
+      },
+      {
+        "variant": "baseline-A",
+        "workers": 4,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 5.479039062499396,
+        "p95Seconds": 10.020923666999806,
+        "wallSeconds": 10.669766583001547,
+        "cpuSeconds": 10.699161000000004
+      },
+      {
+        "variant": "candidate-B",
+        "workers": 4,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 3.8887424369995642,
+        "p95Seconds": 7.1001331669995125,
+        "wallSeconds": 7.591214625001157,
+        "cpuSeconds": 7.692589999999996
+      },
+      {
+        "variant": "candidate-B2",
+        "workers": 4,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 3.9832632289990215,
+        "p95Seconds": 6.986247082999398,
+        "wallSeconds": 8.390254457999617,
+        "cpuSeconds": 7.9432700000000125
+      },
+      {
+        "variant": "baseline-A2",
+        "workers": 4,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 7.838373791500089,
+        "p95Seconds": 14.534117082999728,
+        "wallSeconds": 15.805524999999761,
+        "cpuSeconds": 13.008453000000003
+      }
+    ]
+  },
+  "staggerLong": {
+    "schema": "graph-reuse-comparison/v1",
+    "graphSha256": "4aead692b38e409592edca70229ef197d3c8e96c5d514364eea4880728f1fde6",
+    "baselineSourceSha256": "8682e7018b3cd5bfff3ccff4f7a21972de46eea2341f00869a8ad1e2e97a94c8",
+    "candidateSourceSha256": "725b330650d9623db2441dffdad1d7a873e4eaf986dde8edc0957f27e5196065",
+    "pattern": "stagger",
+    "long": true,
+    "fullResultsEqual": true,
+    "waves": [
+      {
+        "variant": "baseline-first",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 15.058057646000634,
+        "p95Seconds": 23.527490874999785,
+        "wallSeconds": 28.9094293750004,
+        "cpuSeconds": 20.425971
+      },
+      {
+        "variant": "candidate-first",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 2.5642735835008352,
+        "p95Seconds": 5.436739207998471,
+        "wallSeconds": 9.884018791999551,
+        "cpuSeconds": 9.503070000000001
+      },
+      {
+        "variant": "baseline-A",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 3.579536208000718,
+        "p95Seconds": 8.217685416000677,
+        "wallSeconds": 12.83541916699869,
+        "cpuSeconds": 12.643226999999996
+      },
+      {
+        "variant": "candidate-B",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 2.263476332999744,
+        "p95Seconds": 5.23689879199992,
+        "wallSeconds": 9.642791000000216,
+        "cpuSeconds": 8.816811000000001
+      },
+      {
+        "variant": "candidate-B2",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 3.3967307080001774,
+        "p95Seconds": 6.401186332999714,
+        "wallSeconds": 10.85409641700062,
+        "cpuSeconds": 9.437955000000002
+      },
+      {
+        "variant": "baseline-A2",
+        "workers": 2,
+        "count": 100,
+        "success": 100,
+        "p50Seconds": 3.6220825629998217,
+        "p95Seconds": 8.567090750000716,
+        "wallSeconds": 13.34435083400058,
+        "cpuSeconds": 12.756067000000002
+      }
+    ]
+  },
+  "graphBusinessEquality": [
+    {
+      "tools": "33891605774edd5a138ad36d49d5ff39db3af607eedff5bcfd101ef7d0e94394",
+      "graph": "76039a49d37271703b5d760f470c59cca1c38f695becf15c0b9c3b7e47d4ef69"
+    },
+    {
+      "tools": "33891605774edd5a138ad36d49d5ff39db3af607eedff5bcfd101ef7d0e94394",
+      "graph": "76039a49d37271703b5d760f470c59cca1c38f695becf15c0b9c3b7e47d4ef69"
+    }
+  ],
+  "initialBuild": {
+    "cold": {
+      "catalog": 5257.5,
+      "artifact_relations": 20219.6,
+      "semantic_relations": 5843.7,
+      "graph": 30128.7,
+      "english_embeddings": 131738.3,
+      "chinese_embeddings": 4419.9,
+      "english_descriptions": 306.5,
+      "chinese_descriptions": 138.5,
+      "serialize": 10360.7,
+      "publish": 48.4
+    },
+    "warm": {
+      "catalog": 4473.0,
+      "artifact_relations": 16469.6,
+      "semantic_relations": 4837.4,
+      "graph": 24595.1,
+      "english_embeddings": 10226.9,
+      "chinese_embeddings": 2348.1,
+      "english_descriptions": 78.5,
+      "chinese_descriptions": 77.5,
+      "serialize": 5580.7,
+      "publish": 109.6
+    }
+  },
+  "qualityGate": {
+    "passed": 14,
+    "failed": 1,
+    "existingFailure": "tracked versions file already missing from worktree before this change"
+  },
+  "finalBuild": {
+    "runs": [
+      {
+        "script": "test-graph-keyword-acceleration.py",
+        "exit": 0,
+        "seconds": 0.686568332999741
+      },
+      {
+        "script": "test-graph-expansion-cache.py",
+        "exit": 0,
+        "seconds": 0.19806845800121664
+      },
+      {
+        "script": "test-build-source-identity.py",
+        "exit": 0,
+        "seconds": 0.3269687080010044
+      },
+      {
+        "script": "test-persistent-embedding-batches.py",
+        "exit": 0,
+        "seconds": 34.696891915999004
+      },
+      {
+        "script": "test-complete-window-cache.py",
+        "exit": 0,
+        "seconds": 7.357745625000462
+      },
+      {
+        "script": "test-complete-graph.py",
+        "exit": 0,
+        "seconds": 22.72138533299949
+      },
+      {
+        "script": "test-resource-worker.py",
+        "exit": 0,
+        "seconds": 1.4119371249998949
+      },
+      {
+        "build": "final-cold",
+        "exit": 0,
+        "seconds": 137.08973916700052
+      },
+      {
+        "build": "final-warm",
+        "exit": 0,
+        "seconds": 48.39974270899984
+      }
+    ],
+    "cold": {
+      "catalog": 2939.4,
+      "artifact_relations": 16743.3,
+      "semantic_relations": 4868.7,
+      "graph": 24086.8,
+      "english_embeddings": 96463.3,
+      "chinese_embeddings": 2851.6,
+      "english_descriptions": 100.1,
+      "chinese_descriptions": 70.3,
+      "serialize": 4758.8,
+      "publish": 75.2
+    },
+    "warm": {
+      "catalog": 3093.4,
+      "artifact_relations": 13317.2,
+      "semantic_relations": 5115.8,
+      "graph": 20876.2,
+      "english_embeddings": 11252.2,
+      "chinese_embeddings": 2023.3,
+      "english_descriptions": 91.8,
+      "chinese_descriptions": 76.4,
+      "serialize": 5145.3,
+      "publish": 37.3
+    }
+  },
+  "realSocket": {
+    "standard": {
+      "schema": "graph-load/v1",
+      "count": 100,
+      "pattern": "burst",
+      "basePromptBytes": [
+        60,
+        63,
+        55,
+        64,
+        262,
+        224,
+        141,
+        141,
+        132,
+        156
+      ],
+      "transport": "socket",
+      "seed": "perf-standard",
+      "warm": true,
+      "longInputs": false,
+      "uniqueQueries": true,
+      "success": 27,
+      "wallSeconds": 55.0241,
+      "p50Seconds": 55.00835,
+      "p95Seconds": 55.0142,
+      "maxSeconds": 55.015,
+      "queryProcesses": 1,
+      "poolResidentMiB": 174.0,
+      "failureReasons": {
+        "timed out": 73
+      },
+      "queryPids": [
+        31765
+      ],
+      "loads": [
+        1
+      ]
+    },
+    "interactive": {
+      "schema": "graph-load/v1",
+      "count": 100,
+      "pattern": "burst",
+      "basePromptBytes": [
+        60,
+        63,
+        55,
+        64,
+        262,
+        224,
+        141,
+        141,
+        132,
+        156
+      ],
+      "transport": "socket",
+      "seed": "perf-standard",
+      "warm": true,
+      "longInputs": false,
+      "uniqueQueries": true,
+      "success": 100,
+      "wallSeconds": 21.4128,
+      "p50Seconds": 11.999649999999999,
+      "p95Seconds": 20.7684,
+      "maxSeconds": 21.3707,
+      "queryProcesses": 1,
+      "poolResidentMiB": 590.0,
+      "failureReasons": {},
+      "queryPids": [
+        55234
+      ],
+      "loads": [
+        1
+      ]
+    },
+    "interactiveLong": {
+      "schema": "graph-load/v1",
+      "count": 100,
+      "pattern": "stagger",
+      "basePromptBytes": [
+        60,
+        63,
+        55,
+        64,
+        262,
+        224,
+        141,
+        141,
+        132,
+        156
+      ],
+      "transport": "socket",
+      "seed": "perf-interactive-long",
+      "warm": true,
+      "longInputs": true,
+      "uniqueQueries": true,
+      "success": 100,
+      "wallSeconds": 24.1974,
+      "p50Seconds": 8.4316,
+      "p95Seconds": 18.3727,
+      "maxSeconds": 20.176,
+      "queryProcesses": 1,
+      "poolResidentMiB": 431.6,
+      "failureReasons": {},
+      "queryPids": [
+        55234
+      ],
+      "loads": [
+        1
+      ]
+    },
+    "ownedQos": {
+      "schema": "graph-load/v1",
+      "count": 100,
+      "pattern": "burst",
+      "basePromptBytes": [
+        60,
+        63,
+        55,
+        64,
+        262,
+        224,
+        141,
+        141,
+        132,
+        156
+      ],
+      "transport": "socket",
+      "seed": "perf-standard",
+      "warm": true,
+      "longInputs": false,
+      "uniqueQueries": true,
+      "success": 100,
+      "wallSeconds": 12.0565,
+      "p50Seconds": 6.37775,
+      "p95Seconds": 11.5576,
+      "maxSeconds": 12.0421,
+      "queryProcesses": 1,
+      "poolResidentMiB": 656.8,
+      "failureReasons": {},
+      "queryPids": [
+        91312
+      ],
+      "loads": [
+        1
+      ]
+    },
+    "ownedQosSecond": {
+      "schema": "graph-load/v1",
+      "count": 100,
+      "pattern": "burst",
+      "basePromptBytes": [
+        60,
+        63,
+        55,
+        64,
+        262,
+        224,
+        141,
+        141,
+        132,
+        156
+      ],
+      "transport": "socket",
+      "seed": "perf-owned-second",
+      "warm": true,
+      "longInputs": false,
+      "uniqueQueries": true,
+      "success": 100,
+      "wallSeconds": 12.7916,
+      "p50Seconds": 6.24965,
+      "p95Seconds": 12.1758,
+      "maxSeconds": 12.7571,
+      "queryProcesses": 1,
+      "poolResidentMiB": 599.5,
+      "failureReasons": {},
+      "queryPids": [
+        91312
+      ],
+      "loads": [
+        1
+      ]
+    },
+    "ownedQosLong": {
+      "schema": "graph-load/v1",
+      "count": 100,
+      "pattern": "stagger",
+      "basePromptBytes": [
+        60,
+        63,
+        55,
+        64,
+        262,
+        224,
+        141,
+        141,
+        132,
+        156
+      ],
+      "transport": "socket",
+      "seed": "perf-interactive-long",
+      "warm": true,
+      "longInputs": true,
+      "uniqueQueries": true,
+      "success": 100,
+      "wallSeconds": 17.1111,
+      "p50Seconds": 6.0281,
+      "p95Seconds": 12.145,
+      "maxSeconds": 13.0981,
+      "queryProcesses": 1,
+      "poolResidentMiB": 632.2,
+      "failureReasons": {},
+      "queryPids": [
+        91312
+      ],
+      "loads": [
+        1
+      ]
+    }
+  },
+  "deployedVectorEquality": {
+    "allDeclaredToolsEqual": true,
+    "allGraphDataEqual": true,
+    "allGraphMetadataExceptTimestampEqual": true,
+    "allFloat32VectorsEqual": true,
+    "maxVectorDifference": 0,
+    "liveBeforeAfterFullRecordsEqual": 10
+  },
+  "defaultBuild8Threads": [
+    {
+      "indexThreads": 8,
+      "cache": "cold",
+      "seconds": 164.50521583299997,
+      "buildTimingsMs": {
+        "catalog": 2919.0,
+        "artifact_relations": 12190.1,
+        "semantic_relations": 4859.3,
+        "graph": 20382.7,
+        "english_embeddings": 120724.2,
+        "chinese_embeddings": 2510.1,
+        "english_descriptions": 90.0,
+        "chinese_descriptions": 81.9,
+        "serialize": 8267.0,
+        "publish": 7.1
+      }
+    },
+    {
+      "indexThreads": 8,
+      "cache": "warm",
+      "seconds": 61.334050916000706,
+      "buildTimingsMs": {
+        "catalog": 3899.1,
+        "artifact_relations": 16692.4,
+        "semantic_relations": 6096.9,
+        "graph": 25356.9,
+        "english_embeddings": 16998.9,
+        "chinese_embeddings": 2795.7,
+        "english_descriptions": 107.4,
+        "chinese_descriptions": 83.4,
+        "serialize": 5768.8,
+        "publish": 608.2
+      }
+    }
+  ],
+  "hookConsumer": {
+    "exit": 0,
+    "seconds": 0.3968585830007214,
+    "routerContext": true,
+    "contextBytes": 22117,
+    "stderr": ""
+  },
+  "finalRefreshIdempotence": {
+    "refreshGraphUnchanged": true,
+    "currentGraphSha256": "be7c1c56ddb34cbeeb9a6925763afd686a8eb9c904d2bf080639bd2c78fa510e",
+    "refreshLog": "{}",
+    "physicalFootprintMiB": 1571
+  },
+  "candidateSnapshot": {
+    "gitIndexIndexerSha256": "2913e72760f6f68d7775ad37cf5ba3ea1da37a104a7d052345af6d317485eea6",
+    "installedIndexerSha256": "46802452fc04d7501ff0d8c3c49959e73f7ba468df82a4a5c1e013cad7019cbf",
+    "stagedWorkerTests": 22,
+    "workingTreeWorkerTests": 23,
+    "unrelatedAdvisoryAndTimingChangesPreservedOutsideCommit": true
+  }
+}

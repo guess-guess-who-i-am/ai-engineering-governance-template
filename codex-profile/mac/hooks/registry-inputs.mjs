@@ -2,6 +2,21 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import os from 'node:os';
+
+const execute = promisify(execFile);
+
+async function buildSourceIdentity(file) {
+  const python = process.env.CODEX_GRAPH_TOOL_PYTHON || path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'),
+    'tools/graph-tool-call-venv', ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']));
+  try {
+    const { stdout } = await execute(python, [file, 'fingerprint-build'], { timeout: 10000, maxBuffer: 65536 });
+    if (/^[a-f0-9]{64}\s*$/.test(stdout)) return stdout.trim();
+  } catch { /* Older or unavailable parsers conservatively hash all source. */ }
+  return readFile(file);
+}
 
 export async function skillFiles(root) {
   const result = [];
@@ -27,7 +42,8 @@ function stableJson(value) {
 
 export async function graphInputsHash(ownedRoot, mcpTools, resourceCatalog) {
   const hash = createHash('sha256');
-  for (const name of ['graph_skill_index.py', 'artifact_relations.py', 'semantic_relations.py', 'complete_embedding.py', 'skill-retrieval.zh.json', 'mcp-retrieval.zh.json']) {
+  hash.update(await buildSourceIdentity(path.join(path.dirname(fileURLToPath(import.meta.url)), 'graph_skill_index.py')));
+  for (const name of ['artifact_relations.py', 'semantic_relations.py', 'complete_embedding.py', 'skill-retrieval.zh.json', 'mcp-retrieval.zh.json']) {
     hash.update(await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), name)));
   }
   const semantic = path.join(path.dirname(fileURLToPath(import.meta.url)), 'semantic-relations.json');

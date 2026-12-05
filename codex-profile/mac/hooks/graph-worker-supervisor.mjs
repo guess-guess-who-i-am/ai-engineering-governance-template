@@ -15,6 +15,7 @@ const socket = process.platform === 'win32' ? graph + '.worker.json'
   : `/tmp/codex-graph-${process.getuid()}/${createHash('sha256').update(graph).digest('hex').slice(0, 24)}.sock`;
 const python = path.join(root, 'tools/graph-tool-call-venv', ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']));
 const env = { ...process.env, CODEX_HOME: root, HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', TOKENIZERS_PARALLELISM: 'false',
+  CODEX_GRAPH_WORKER_OWNER: 'login-service',
   OMP_NUM_THREADS: '1', MKL_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1' };
 await mkdir(path.join(root, 'skill-registry'), { recursive: true, mode: 0o700 });
 const log = await open(path.join(root, 'skill-registry/worker.log'), 'a', 0o600);
@@ -41,7 +42,16 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { stopping 
 while (!stopping) {
   // A Hook may win the OS lock during login or service replacement. Adopt
   // that owner instead of spawning a losing Python and prewarm client every 3s.
-  if (await existingOwner()) {
+  const owner = await existingOwner();
+  if (owner) {
+    // A fallback launched by an IDE can inherit background resource limits.
+    // Do not permanently adopt it and bypass the login service's scheduling.
+    // SIGTERM asks our private-socket owner to drain; its OS lock prevents a
+    // successor from loading another graph/model before that owner exits.
+    if (owner.owner !== 'login-service' && owner.pid > 1 && owner.pid !== process.pid) {
+      try { process.kill(owner.pid, 'SIGTERM'); }
+      catch (error) { if (error.code !== 'ESRCH') await log.write(`worker handoff failed: ${error.code}\n`); }
+    }
     await new Promise(resolve => setTimeout(resolve, 1000));
     continue;
   }

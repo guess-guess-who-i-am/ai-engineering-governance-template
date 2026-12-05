@@ -11,6 +11,7 @@ try{
  const first=run();assert.equal(first.status,0,first.stderr);const result=JSON.parse(first.stdout);
  assert.equal(result.queryWorkers,2);assert.equal(result.queryProcesses,1);assert.equal(result.registered,false);
  const text=await readFile(result.plist,'utf8');assert.ok(text.includes('&amp;'));assert.ok(text.includes('<key>RunAtLoad</key><true/>'));assert.ok(text.includes('<key>KeepAlive</key><true/>'));
+ assert.ok(text.includes('<key>ProcessType</key><string>Interactive</string>'),'user-facing Unix socket lookup must not inherit Standard launchd CPU/IO limits');
  const second=run();assert.equal(second.status,0,second.stderr);assert.equal(JSON.parse(second.stdout).status,'already-current');
  const checked=run('--check');assert.equal(checked.status,0,checked.stderr);
  assert.notEqual(run('--nonsense').status,0);

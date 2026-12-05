@@ -41,6 +41,57 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Import GraphToolCall only after the worker owns the inter-process lock.
 QUERY_EXECUTION_MAX_MS = 55_000
+_BUILD_TIMINGS = ContextVar('graph_build_timings', default=None)
+
+
+def build_step(name, operation):
+    timings = _BUILD_TIMINGS.get()
+    if timings is None:
+        return operation()
+    started = time.monotonic()
+    print(json.dumps({'buildStage': name, 'state': 'start', 'pid': os.getpid()}), file=sys.stderr, flush=True)
+    try:
+        return operation()
+    finally:
+        timings[name] = round((time.monotonic()-started)*1000, 1)
+        print(json.dumps({'buildStage': name, 'state': 'finished', 'elapsedMs': timings[name]}), file=sys.stderr, flush=True)
+
+
+def build_source_fingerprint(source):
+    """Hash the static build dependency closure, without query/server bodies.
+
+    Publication consumes an already serialized candidate; its implementation
+    must not invalidate vectors. Include that boundary's signature. All other
+    referenced local definitions/constants and module setup remain inputs.
+    Unknown/missing builder layouts fail closed to a whole-source hash.
+    """
+    tree = ast.parse(source)
+    definitions = {}
+    setup = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            definitions[node.name] = node
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names = {part.id for target in targets for part in ast.walk(target) if isinstance(part, ast.Name)}
+            for name in names: definitions[name] = node
+        else:
+            setup.append(node)
+    if 'build' not in definitions:
+        return hashlib.sha256(source.encode()).hexdigest()
+    chosen, pending = {}, ['build', 'build_source_fingerprint']
+    while pending:
+        name = pending.pop()
+        if name in chosen or name not in definitions:
+            continue
+        node = definitions[name]
+        chosen[name] = node.args if name == 'publish_graph' else node
+        if name != 'publish_graph':
+            pending.extend(part.id for part in ast.walk(node) if isinstance(part, ast.Name)
+                           and isinstance(part.ctx, ast.Load) and part.id in definitions)
+    parts = [ast.dump(node, include_attributes=False) for node in setup]
+    parts.extend(name + ':' + ast.dump(chosen[name], include_attributes=False) for name in sorted(chosen))
+    return hashlib.sha256(json.dumps(['build-closure/v1', parts]).encode()).hexdigest()
 
 
 def release_unused_memory():
@@ -360,16 +411,24 @@ def graph_from_records(records, mcp_records=None, resource_records=None):
                 if target != record["tool_name"]:
                     graph.add_relation(record["tool_name"], target, "requires", confidence="EXTRACTED", conf_score=1.0, layer=1, evidence="Explicit resource catalog dependency, exact unique identifier match")
     from artifact_relations import enrich_artifact_relations
-    enrich_artifact_relations(graph)
+    build_step('artifact_relations', lambda: enrich_artifact_relations(graph))
     from semantic_relations import apply_semantic_relations
-    graph.metadata['semantic_relations'] = apply_semantic_relations(graph)
+    graph.metadata['semantic_relations'] = build_step('semantic_relations', lambda: apply_semantic_relations(graph))
     graph.metadata['retrieval_content'] = RETRIEVAL_CONTENT
     return graph
 
 
 def build(args):
+    token = _BUILD_TIMINGS.set({})
+    try:
+        return _build(args)
+    finally:
+        _BUILD_TIMINGS.reset(token)
+
+
+def _build(args):
     root, catalog, output = Path(args.root), Path(args.catalog), Path(args.output)
-    records, missing, invalid = load_skills(root, catalog)
+    records, missing, invalid = build_step('catalog', lambda: load_skills(root, catalog))
     if getattr(args, 'require_complete', False) and (missing or invalid):
         raise ValueError(f"Catalog incomplete: {missing} missing and {invalid} invalid Skills; keeping the previous graph")
     owned_records = load_owned_skills(Path(args.owned_root)) if args.owned_root else []
@@ -380,7 +439,7 @@ def build(args):
         mcp_records = data.get("tools", []) if isinstance(data, dict) else []
     resource_catalog = getattr(args, "resource_catalog", None)
     resource_records = load_resource_modules(resource_catalog)
-    graph = graph_from_records(records, mcp_records, resource_records) if resource_records else graph_from_records(records, mcp_records)
+    graph = build_step('graph', lambda: graph_from_records(records, mcp_records, resource_records) if resource_records else graph_from_records(records, mcp_records))
     graph.set_tokenizer(chinese_tokenize)
     embedding = "disabled"
     if args.embedding:
@@ -388,9 +447,10 @@ def build(args):
         from graph_tool_call.retrieval.embedding import EmbeddingIndex, SentenceTransformerProvider
         english = english_retrieval_graph(graph)
         index = EmbeddingIndex(provider=complete_provider(
-            SentenceTransformerProvider("sentence-transformers/all-MiniLM-L6-v2")))
-        index._embeddings = dict(zip(english.tools, index._provider.encode_batch(
-            [retrieval_tool_text(tool) for tool in english.tools.values()])))
+            SentenceTransformerProvider("sentence-transformers/all-MiniLM-L6-v2"),
+            disk_cache=output.parent/'.embedding-batches'))
+        index._embeddings = dict(zip(english.tools, build_step('english_embeddings', lambda: index._provider.encode_batch(
+            [retrieval_tool_text(tool) for tool in english.tools.values()]))))
         english._get_retrieval_engine().set_embedding_index(index)
         graph._get_retrieval_engine().set_embedding_index(english._get_retrieval_engine()._embedding_index)
         graph.tune_for_scale()
@@ -410,15 +470,15 @@ def build(args):
     if chinese_model:
         if not args.embedding:
             raise ValueError('Chinese embedding requires the English embedding channel')
-        metadata['chinese_embedding'] = build_chinese_embedding(graph, output, chinese_model)
+        metadata['chinese_embedding'] = build_step('chinese_embeddings', lambda: build_chinese_embedding(graph, output, chinese_model))
     if args.embedding:
         metadata['description_embeddings'] = {
-            'en': build_description_embeddings(english, output, embedding),
-            **({'zh': build_description_embeddings(graph, output, chinese_model)} if chinese_model else {}),
+            'en': build_step('english_descriptions', lambda: build_description_embeddings(english, output, embedding)),
+            **({'zh': build_step('chinese_descriptions', lambda: build_description_embeddings(graph, output, chinese_model))} if chinese_model else {}),
         }
     temporary = output.with_suffix(output.suffix + f".{os.getpid()}.tmp")
-    graph.save(temporary, metadata=metadata)
-    publish_graph(temporary, output)
+    build_step('serialize', lambda: graph.save(temporary, metadata=metadata))
+    build_step('publish', lambda: publish_graph(temporary, output))
     digest = hashlib.sha256()
     with catalog.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -448,6 +508,7 @@ def build(args):
         "missingSkillCount": missing,
         "invalidSkillCount": invalid,
         "graphPath": str(output),
+        "buildTimingsMs": dict(_BUILD_TIMINGS.get() or {}),
     }
     manifest_path = output.with_suffix(".manifest.json")
     temp_manifest = manifest_path.with_suffix(manifest_path.suffix + f".{os.getpid()}.tmp")
@@ -468,7 +529,7 @@ def build_chinese_embedding(graph, output, model_name):
     if not target.exists():
         provider = SentenceTransformerProvider(model_name)
         model = provider._get_model()
-        vectors = encode_complete(model, texts)
+        vectors = encode_complete(model, texts, disk_cache=output.parent/'.embedding-batches')
         temporary = target.with_suffix(f'.{os.getpid()}.tmp')
         with temporary.open('wb') as stream:
             np.savez_compressed(stream, names=np.asarray(names), vectors=vectors, signature=signature)
@@ -519,7 +580,7 @@ def build_description_embeddings(graph, output, model_name):
     texts, signature, target = _description_cache_inputs(graph, output, model_name)
     if not target.exists():
         model = SentenceTransformerProvider(model_name)._get_model()
-        vectors = encode_complete(model, texts)
+        vectors = encode_complete(model, texts, disk_cache=output.parent/'.embedding-batches')
         temporary = target.with_suffix(f'.{os.getpid()}.tmp')
         with temporary.open('wb') as stream:
             # Unicode ndarrays pad every row to the longest description. Store
@@ -657,6 +718,45 @@ def _specialize_query_facts(function):
     tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
     definition = tree.body[0]
     definition.decorator_list = []
+    # The main multiplier calls two helpers for every candidate. Extract only
+    # their actual query-only early returns, before specializing query facts.
+    # This also lets dead tool_text construction disappear on ordinary queries.
+    if function.__name__ == '_semantic_phrase_multiplier':
+        scorer = function.__globals__['BM25Scorer']
+        guards = {}
+        for name in ('_route_planning_phrase_multiplier', '_korean_business_phrase_multiplier'):
+            helper = getattr(scorer, name)
+            helper = getattr(helper, '__wrapped__', helper)
+            body = ast.parse(textwrap.dedent(inspect.getsource(helper))).body[0].body
+            if isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant): body = body[1:]
+            assignment = body[0] if isinstance(body[0], ast.Assign) else None
+            first = body[1] if assignment is not None else body[0]
+            if not (isinstance(first, ast.If) and len(first.body) == 1 and isinstance(first.body[0], ast.Return)
+                    and isinstance(first.body[0].value, ast.Constant) and first.body[0].value.value == 1.0):
+                continue
+            guard = deepcopy(first.test)
+            if assignment is not None:
+                if len(assignment.targets) != 1 or not isinstance(assignment.targets[0], ast.Name): continue
+                target = assignment.targets[0].id
+                class InlineLocal(ast.NodeTransformer):
+                    def visit_Name(self, node):
+                        return deepcopy(assignment.value) if node.id == target else node
+                guard = InlineLocal().visit(guard)
+            names = {part.id for part in ast.walk(guard) if isinstance(part, ast.Name)}
+            if names <= {'query', 're', 'BM25Scorer'}:
+                guards[name] = guard
+        class EarlyReturn(ast.NodeTransformer):
+            def visit_Call(self, node):
+                if (isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == 'BM25Scorer' and node.func.attr in guards and node.args):
+                    query_argument = node.args[0]
+                    class QueryArgument(ast.NodeTransformer):
+                        def visit_Name(self, value):
+                            return deepcopy(query_argument) if value.id == 'query' else value
+                    guard = QueryArgument().visit(deepcopy(guards[node.func.attr]))
+                    return ast.copy_location(ast.IfExp(test=guard, body=ast.Constant(1.0), orelse=node), node)
+                return self.generic_visit(node)
+        definition = EarlyReturn().visit(definition)
     expressions = []
     class QueryFacts(ast.NodeTransformer):
         def visit(self, node):
@@ -703,7 +803,7 @@ def _specialize_query_facts(function):
             return boolean_facts(node.operand)
         return set()
 
-    indices = sorted(set().union(*(boolean_facts(node.test) for node in ast.walk(definition) if isinstance(node, ast.If))))
+    indices = sorted(set().union(*(boolean_facts(node.test) for node in ast.walk(definition) if isinstance(node, (ast.If, ast.IfExp)))))
 
     @lru_cache(maxsize=256)
     def variant(mask):
@@ -732,6 +832,11 @@ def _specialize_query_facts(function):
                 node.operand = operand
             return node
         class PruneGuards(ast.NodeTransformer):
+            def visit_IfExp(self, node):
+                node.test = condition(node.test)
+                if isinstance(node.test, ast.Constant) and isinstance(node.test.value, bool):
+                    return self.visit(node.body if node.test.value else node.orelse)
+                return self.generic_visit(node)
             def visit_If(self, node):
                 node.test = condition(node.test)
                 if isinstance(node.test, ast.Constant) and isinstance(node.test.value, bool):
@@ -832,6 +937,53 @@ def prepare_graph_read_cache(engine):
     view.get_node_attrs = lru_cache(maxsize=None)(source.get_node_attrs)
     view._codex_read_cache = True
     engine._searcher._graph = view
+    prepare_graph_expansion_cache(engine)
+
+
+def prepare_graph_expansion_cache(engine):
+    """Cache exact BFS results and sorted adjacency on an immutable generation.
+
+    Generate from the pinned implementation: keep its traversal, scores, tie
+    order and limits. Sorting a category hub is independent of the request.
+    Each language channel owns a bounded cache over the shared read view.
+    """
+    searcher = engine._searcher
+    if getattr(searcher, '_codex_expansion_cache', False):
+        return
+    original = type(searcher).expand_from_seeds
+    expected = 'a7d08481e6af63da9f222b8c8e2f3f4630fd0d4c6c010594bbb461bc21b98e9f'
+    if hashlib.sha256(inspect.getsource(original).encode()).hexdigest() != expected:
+        warnings.warn('Unsupported graph expansion revision; retaining upstream BFS')
+        return
+    tree = ast.parse(textwrap.dedent(inspect.getsource(original)))
+    replaced = []
+    class CachedSort(ast.NodeTransformer):
+        def visit_Call(self, node):
+            if isinstance(node.func, ast.Name) and node.func.id == 'sorted' and node.args:
+                call = node.args[0]
+                if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == 'get_edges_from':
+                    replaced.append(node)
+                    return ast.copy_location(ast.Call(func=ast.Attribute(
+                        value=ast.Name(id='self', ctx=ast.Load()), attr='_codex_sorted_edges', ctx=ast.Load()),
+                        args=call.args, keywords=call.keywords), node)
+            return self.generic_visit(node)
+    tree = CachedSort().visit(tree)
+    if len(replaced) != 1:
+        raise AssertionError('Expected exactly one adjacency sort in pinned BFS')
+    namespace = dict(original.__globals__)
+    exec(compile(ast.fix_missing_locations(tree), '<cached-graph-expansion>', 'exec'), namespace)
+    @lru_cache(maxsize=None)
+    def sorted_edges(node, direction='both'):
+        return tuple(sorted(searcher._graph.get_edges_from(node, direction=direction),
+            key=lambda item: (item[0], item[1], str(item[2].get('relation', '')))))
+    searcher._codex_sorted_edges = sorted_edges
+    implementation = namespace[original.__name__]
+    @lru_cache(maxsize=256)
+    def expand(seeds, depth, limit):
+        return tuple(implementation(searcher, list(seeds), max_depth=depth, max_results=limit))
+    searcher.expand_from_seeds = lambda seed_tools, max_depth=2, max_results=20: list(
+        expand(tuple(seed_tools), max_depth, max_results))
+    searcher._codex_expansion_cache = True
 
 
 def prepare_bm25_score_cache(engine):
@@ -873,12 +1025,12 @@ def prepare_bm25_score_cache(engine):
     bm25.score = score
 
 
-def prepare_sparse_bm25(engine):
+def prepare_sparse_bm25(engine, *, chinese_phrases=False):
     """Replace only BM25.score with exact, precomputed sparse contributions."""
     import math
     import numpy as np
     bm25 = engine._get_bm25()
-    if getattr(bm25, '_codex_exact_sparse_bm25', False):
+    if getattr(bm25, '_codex_exact_sparse_bm25', False) == ('sparse/v2', chinese_phrases):
         return
     names = tuple(bm25._tool_tokens)
     postings = {}
@@ -910,6 +1062,7 @@ def prepare_sparse_bm25(engine):
             if entry is not None:
                 indices, contribution = entry
                 values[indices] += contribution
+        phrase_query = re.sub(r'[\u3400-\u4dbf\u4e00-\u9fff]+', '中', query) if chinese_phrases else query
         scores = {}
         for index in np.flatnonzero(values > 0):
             name = names[index]
@@ -919,13 +1072,17 @@ def prepare_sparse_bm25(engine):
             length = bm25._name_token_counts.get(name, 0)
             if length > 6:
                 value *= 1.0 / (1.0 + 0.15 * (length - 6))
-            value *= bm25._name_subsequence_boost(terms, name)
-            value *= bm25._semantic_phrase_boost(query, name, bm25._tools[name])
+            name_tokens = bm25._name_tokens.get(name)
+            # No ordered subsequence can start without the first query token.
+            # C-level membership avoids a Python loop over every unrelated name.
+            if name_tokens is None or (terms and terms[0] in name_tokens):
+                value *= bm25._name_subsequence_boost(terms, name)
+            value *= bm25._semantic_phrase_boost(phrase_query, name, bm25._tools[name])
             scores[name] = value
         return scores
 
     bm25.score = score
-    bm25._codex_exact_sparse_bm25 = True
+    bm25._codex_exact_sparse_bm25 = ('sparse/v2', chinese_phrases)
 
 
 def prepare_semantic_candidate_guard(engine):
@@ -1269,59 +1426,9 @@ def prepare_candidate_pool_fusion(engine):
 
 def prepare_chinese_retrieval(engine):
     """Keep exact BM25 arithmetic; bound post-fusion work to the real pool."""
-    import math
-    import numpy as np
-    bm25 = engine._get_bm25()
-    names = list(bm25._tool_tokens)
-    postings = {}
-    for i, name in enumerate(names):
-        length = bm25._doc_lens[name]
-        for term, frequency in bm25._tf_maps[name].items():
-            df = bm25._doc_freqs[term]
-            idf = math.log((bm25._n_docs - df + .5) / (df + .5) + 1.0)
-            # Match upstream parentheses: floating-point multiplication is
-            # not associative, even though the algebraic formulas agree.
-            numerator = frequency * (bm25._k1 + 1.0)
-            denominator = frequency + bm25._k1 * (1.0 - bm25._b + bm25._b * length / bm25._avg_dl)
-            contribution = idf * numerator / denominator
-            postings.setdefault(term, []).append((i, contribution))
-    postings = {term: (np.fromiter((i for i, _ in rows), dtype=np.int32),
-                       np.fromiter((v for _, v in rows), dtype=np.float64)) for term, rows in postings.items()}
-
-    def score(query, *, restrict=None):
-        raw = bm25._tokenize_fn(query)
-        filtered = [t for t in raw if t not in bm25._stopwords]
-        terms = bm25._expand_query_tokens(filtered or raw, query)
-        values = np.zeros(len(names), dtype=np.float64)
-        # Iterate in the upstream query order (including repeats) to preserve
-        # floating-point accumulation and all downstream phrase boosts.
-        for term in terms:
-            entry = postings.get(term)
-            if entry is not None:
-                ids, contribution = entry
-                values[ids] += contribution
-        # 0.46.0's phrase rules inspect only Latin/Korean literals and regexes;
-        # Han spans are barriers with Unicode word semantics, never operands.
-        # Preserve one Han character per span and every separator, so the same
-        # rules need not scan a long Chinese paragraph once per corpus tool.
-        # This projection is ONLY for upstream phrase boosts: BM25 tokens,
-        # candidate selection and embedding still receive the complete query.
-        phrase_query = re.sub(r'[\u3400-\u4dbf\u4e00-\u9fff]+', '中', query)
-        out = {}
-        for i in np.flatnonzero(values > 0):
-            name = names[i]
-            if restrict is not None and name not in restrict:
-                continue
-            value = float(values[i])
-            length = bm25._name_token_counts.get(name, 0)
-            if length > 6:
-                value *= 1.0 / (1.0 + .15 * (length - 6))
-            value *= bm25._name_subsequence_boost(terms, name)
-            value *= bm25._semantic_phrase_boost(phrase_query, name, bm25._tools[name])
-            out[name] = value
-        return out
-
-    bm25.score = score
+    # Project Han spans only for the pinned upstream Latin/Korean phrase rules.
+    # Tokenization, ordered repeats, candidates and embedding keep full input.
+    prepare_sparse_bm25(engine, chinese_phrases=True)
     # GraphToolCall only applies its pool to embedding/graph/annotations; all
     # BM25 hits otherwise escape into post-fusion boosts (15k on long Chinese).
     # ContextVar keeps independent threaded requests from sharing pool state.
@@ -1337,13 +1444,7 @@ def prepare_chinese_retrieval(engine):
             sources = [({n: v for n, v in values.items() if n in pool}, weight) for values, weight in sources]
         return original_fuse(sources)
     engine._maybe_prefilter, engine._fuse_and_filter = maybe_pool, fuse
-    # Expansion depends only on immutable graph, ordered seeds and depth, not
-    # query text. Reuse exact results across unrelated queries with those seeds.
-    expand = engine._searcher.expand_from_seeds
-    @lru_cache(maxsize=256)
-    def cached_expand(seeds, max_depth, max_results):
-        return tuple(expand(list(seeds), max_depth=max_depth, max_results=max_results))
-    engine._searcher.expand_from_seeds = lambda seeds, max_depth=2, max_results=20: list(cached_expand(tuple(seeds), max_depth, max_results))
+    prepare_graph_expansion_cache(engine)
 
 
 class _CachedEmbeddingProvider:
@@ -1442,6 +1543,24 @@ def compact_embedding_storage(index):
     index._codex_compact_vectors = True
 
 
+def initialize_query_thread():
+    """Identify user-blocking lookup work to the Apple silicon scheduler.
+
+    Only the bounded query executor uses this initializer, never maintenance
+    builds or the socket listener. Other platforms keep their native policy.
+    """
+    if sys.platform != 'darwin' or os.environ.get('CODEX_GRAPH_QUERY_QOS') == 'default':
+        return
+    import ctypes
+    library = ctypes.CDLL('/usr/lib/libSystem.B.dylib')
+    assign = library.pthread_set_qos_class_self_np
+    assign.argtypes = [ctypes.c_uint, ctypes.c_int]
+    assign.restype = ctypes.c_int
+    result = assign(0x19, 0)  # QOS_CLASS_USER_INITIATED, no relative promotion.
+    if result:
+        warnings.warn(f'Query thread QoS unavailable ({result}); retaining system scheduling')
+
+
 class _GraphWorker:
     """Keep one graph and its retrieval caches alive across Hook requests."""
 
@@ -1457,7 +1576,8 @@ class _GraphWorker:
         self._ready = False
         self._results = OrderedDict()
         self._pending = {}
-        self._executor = ThreadPoolExecutor(max_workers=query_workers, thread_name_prefix="graph-query")
+        self._executor = ThreadPoolExecutor(max_workers=query_workers, thread_name_prefix="graph-query",
+                                            initializer=initialize_query_thread)
         self.cancelled_pending = self.abandoned_running = 0
         self.cache_hits = 0
         self.coalesced = 0
@@ -1519,6 +1639,7 @@ class _GraphWorker:
             prepare_graph_read_cache(engine)
             # Both language channels traverse the same immutable ontology.
             english_engine._searcher._graph = engine._searcher._graph
+            prepare_graph_expansion_cache(english_engine)
             _accelerate_keyword_scoring(english_engine)
             english_provider = english_engine._embedding_index
             if english_provider is not None:
@@ -1658,7 +1779,8 @@ class _WorkerHandler(socketserver.StreamRequestHandler):
                 readiness = self.server.worker._pool.readiness
                 error = readiness.exception() if readiness.done() and not readiness.cancelled() else None
                 response = {'ok': True, 'pid': os.getpid(), 'ready': readiness.done() and error is None,
-                            'initializationError': str(error) if error else None}
+                            'initializationError': str(error) if error else None,
+                            'owner': os.environ.get('CODEX_GRAPH_WORKER_OWNER', 'standalone')}
                 self.wfile.write((json.dumps(response) + '\n').encode())
                 self.wfile.flush()
                 return
@@ -2052,6 +2174,8 @@ def refresh(args):
 def main():
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="command", required=True)
+    fingerprint_parser = subparsers.add_parser('fingerprint-build')
+    fingerprint_parser.set_defaults(func=lambda args: print(build_source_fingerprint(Path(__file__).read_text(encoding='utf-8'))))
     build_parser = subparsers.add_parser("build")
     build_parser.add_argument("--root", required=True)
     build_parser.add_argument("--catalog", required=True)

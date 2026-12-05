@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, writeFile, rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {graphInputsHash} from '../codex-profile/mac/hooks/registry-inputs.mjs';
@@ -15,5 +15,12 @@ try {
   assert.notEqual(await hash([{...tool,[field]:value}]),original,field+' must still invalidate the graph');
  }
  assert.equal(await hash([tool,moved]),await hash([moved,tool]));
+ const directory=path.join(root,'purpose');await mkdir(directory);
+ const skill=path.join(directory,'SKILL.md');
+ await writeFile(skill,'---\nname: purpose\ndescription: preserve behavior\n---\nOriginal rules.\n');
+ const added=await hash([tool]);assert.notEqual(added,original,'new Skill must invalidate');
+ await writeFile(skill,'---\nname: purpose\ndescription: preserve behavior\n---\nChanged rules.\n');
+ assert.notEqual(await hash([tool]),added,'changed Skill body must invalidate');
+ await rm(directory,{recursive:true});assert.equal(await hash([tool]),original,'deleting the new Skill must restore the prior identity');
  console.log('PASS: workspace metadata stable; all 7 consumed MCP fields invalidate');
 } finally {await rm(root,{recursive:true,force:true});}

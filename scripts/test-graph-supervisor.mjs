@@ -13,7 +13,7 @@ await mkdir(path.join(root,'tools/graph-tool-call-venv/bin'),{recursive:true});
 const marker=path.join(root,'spawned');
 await writeFile(path.join(root,'tools/graph-tool-call-venv/bin/python'),`#!/bin/sh\nprintf 'spawned\\n' >> '${marker}'\n`,{mode:0o700});
 let probes=0;
-const server=net.createServer(connection=>connection.on('data',()=>{probes++;connection.end(JSON.stringify({ok:true,pid:process.pid,ready:false})+'\n');}));
+const server=net.createServer(connection=>connection.on('data',()=>{probes++;connection.end(JSON.stringify({ok:true,pid:process.pid,ready:false,owner:'login-service'})+'\n');}));
 await new Promise(resolve=>server.listen(endpoint,resolve));
 const child=spawn(process.execPath,['codex-profile/mac/hooks/graph-worker-supervisor.mjs','--query-workers','8'],{env:{...process.env,CODEX_HOME:root},stdio:'pipe'});
 let errors='';child.stderr.on('data',chunk=>errors+=chunk);
