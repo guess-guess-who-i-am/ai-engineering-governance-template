@@ -2,18 +2,20 @@
 
 一个面向 Codex 和其他 Agent Skills 兼容工具的工程治理起点，将常驻规则、领域语义、设计上下文、按需 Skills、确定性门禁和可执行 Flow 分层组织。
 
-最后更新：2026-11-11
+最后更新：2026-12-05
 
 GitHub、Stack Overflow 与论文搜索现由用户级常驻服务共享，仅调用官方 API，复用 GitHub 登录，支持跨工作区限流、相同请求合并和崩溃恢复；已有右键部署入口包含官方 API 服务。安装、真实检索和稳定性证据见 [搜索说明](docs/SEARCH_REPAIR_20261111.zh.md)。升级前已运行的旧版 MCP 需重新连接一次；新适配器可继续使用重启后的常驻服务。
 
 全局检索服务现在用一个 Python 进程共享完整图和双语模型，默认两个计算线程，支持100请求接入。实测物理内存足迹由两份合计3.63GB降至约1.88～2.15GB；百路长请求仍有排队，不能保证所有负载下低延迟。根因、结果一致性、全局部署和验证边界见 [共享内存修复](docs/GRAPH_SHARED_MEMORY_20261117.zh.md)，此前架构见 [资源审查](docs/GRAPH_RESOURCE_AUDIT_20261115.zh.md)。
+
+修改现有内容时，按需加载 `preserve-purpose`：先核实原目的和实际消费者，明确应保留与应改变的行为，再同时验证原有关键场景和新要求；接口变更、回归修复按对应专项流程补充。验证记录见 [本次证据](docs/evidence/purpose-preservation-20261205.json)。
 
 ## 已包含
 
 - `AGENTS.md`：任务路由、权威顺序和验证预算。
 - `CONTEXT.md`：稳定术语、关系与歧义裁决。
 - `DESIGN.md`：工程工具默认视觉系统。
-- `codex-profile/global-skills/`：25 个全局 Skill 的非自动发现版本源；安装后仅由用户级目录加载。
+- `codex-profile/global-skills/`：26 个全局 Skill 的非自动发现版本源；安装后仅由用户级目录加载。
 - `scripts/`：治理、Skills、敏感文件和整体检查。
 - `scripts/parallel-run.mjs`：依赖感知的自适应命令调度器，默认4路、失败回压、危险任务串行，20仅为硬上限。
 - `.kest/flow/`：Markdown-native Flow 示例。
@@ -22,7 +24,7 @@ GitHub、Stack Overflow 与论文搜索现由用户级常驻服务共享，仅�
 - `TESTING.md`：功能、契约、E2E、可访问性、性能、安全、供应链和发布证据体系。
 - `UPSTREAMS.md`：第三方研究仓库与更新机制。
 - `.github/`：CI、Issue 和 PR 模板。
-- `codex-profile/`：仅面向 macOS 的全局 Codex Hook、中文方法论源、英文生成物、推荐器和发布器；安装器还合并实时搜索、Hooks、多 Agent 和最多20并发 Agent 的安全上限，并从唯一 Skill 版本源安装全部25个全局 Skills；不含任何登录态或密钥。
+- `codex-profile/`：仅面向 macOS 的全局 Codex Hook、中文方法论源、英文生成物、推荐器和发布器；安装器还合并实时搜索、Hooks、多 Agent 和最多20并发 Agent 的安全上限，并从唯一 Skill 版本源安装全部26个全局 Skills；不含任何登录态或密钥。
 - `qualitative/`：带正反样例校准的 LLM 定性门禁。
 - `quality/findings.json`：P0–P3 问题、稳定 fingerprint、责任人和生命周期契约。
 - `design/catalog.json`：74 条固定 commit、许可证和来源路径的设计参考。
@@ -59,10 +61,10 @@ GitHub、Stack Overflow 与论文搜索现由用户级常驻服务共享，仅�
 - 稳定 Hook dispatcher：`UserPromptSubmit` 和 `SessionStart` 各只注册一个入口，内部并发执行常驻提醒、Skill 推荐、可选 capability 推荐和索引刷新。以后增加内部路由不会移动 Hook 索引并使已有信任记录错位。
 - 短追问路由：结合当前会话的用户任务、修正和必要的助手方案检索；IDE在Hook前传递有界历史。28例诊断集命中由0/28恢复至完整任务的23/28，详见[机制、部署与实测边界](docs/CONVERSATIONAL_ROUTING.zh.md)。
 - 全局调用路由：所有自有/第三方 Skill 和已注册 MCP 的 `tools/list` 工具都先进入本机 GraphToolCall 关系图；每次提示先检索图，再读取命中的 `SKILL.md` 或调用对应 MCP server，不允许绕过索引直接发现外部 Skill/MCP。索引扫描用户级 Codex、`~/.agents/skills`、插件和配置中的 MCP，不扫描项目目录。
-- 全局图由 15,472 个第三方 Skill、25 个仓库自有治理 Skill 和已发现的 MCP 工具共同构成；Skill 全部安装到用户级全局目录，所有工作区共享同一套能力，不把 Skill 绑定到某个项目目录。
+- 全局图由 15,472 个第三方 Skill、26 个仓库自有治理 Skill 和已发现的 MCP 工具共同构成；Skill 全部安装到用户级全局目录，所有工作区共享同一套能力，不把 Skill 绑定到某个项目目录。
 - 全局图还从明确的输入输出声明建立有出处的产物交接关系，推荐时提示可能的上下游 Skill；当前9条边在6例定向实验中把后续发现覆盖从2/6补至6/6，主推荐命中未变。关系含义、重建方法与验证边界见[实测说明](docs/ARTIFACT_RELATIONS_20261105.zh.md)。
 - 方法论发布器：保存中文源后自动翻译、备份、生成中英文文件、更新 Skills 和索引；失败时回滚。
-- 25个自有全局 Skills：6个方法 Skill、15个治理 Skill 和4个任务树 Skill；安装器将它们统一写入 `~/.agents/skills`。另将仓库旁私有镜像中的约15,472条第三方 Skill 目录部署到 `~/.codex/tools/skills` 并建立机器本地路由索引，不把第三方镜像打包进公开模板仓库。仓库版本源位于不会被 Codex 自动发现的 `codex-profile/global-skills`，因此项目目录不会产生同名 Skill。
+- 26个自有全局 Skills：6个方法 Skill、16个治理 Skill 和4个任务树 Skill；安装器将它们统一写入 `~/.agents/skills`。另将仓库旁私有镜像中的约15,472条第三方 Skill 目录部署到 `~/.codex/tools/skills` 并建立机器本地路由索引，不把第三方镜像打包进公开模板仓库。仓库版本源位于不会被 Codex 自动发现的 `codex-profile/global-skills`，因此项目目录不会产生同名 Skill。
 - 63条已归类方法论：常驻21条、研究9条、工程12条、评价10条、GitHub交付1条、任务树10条；机械校验保证零重复、零遗漏。
 - 迁移工具：37个受管配置文件，以及安装、同步和安装测试脚本。`codex-profile/README.zh.md` 提供独立说明。
 

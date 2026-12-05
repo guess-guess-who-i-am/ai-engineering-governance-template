@@ -39,6 +39,7 @@ jobs:
         run: |
           node --test scripts/test-routing-context.mjs
           node scripts/test-desktop-skill-routing.mjs
+          node scripts/test-purpose-routing.mjs
           node scripts/test-routing-worker-errors.mjs
           python3 scripts/test-patch-ide-routing-context.py
       - name: Test pinned Skill library restore on a clean home

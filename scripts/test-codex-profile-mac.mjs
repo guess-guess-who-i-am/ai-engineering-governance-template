@@ -170,7 +170,7 @@ elif "retrieve" in args:
     "build-designed-interface", "clarify-before-build", "establish-test-strategy",
     "evolve-contracts", "fix-regression-with-tdd", "model-project-domain",
     "review-governance-framework", "review-project-diff", "start-new-project",
-    "systematic-debugging", "verify-before-completion", "write-pr-description",
+    "systematic-debugging", "verify-before-completion", "preserve-purpose", "write-pr-description",
     "task-tree-chain-run", "task-tree-core-state", "task-tree-grill", "task-tree-subtree-run",
     "skill-supply-chain-review", "desktop-task-workflow", "parallel-web-research"
   ];
@@ -230,7 +230,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   assert(registry.skills.filter((skill) => skill.source === "agents").length === expectedSkills.length, `expected ${expectedSkills.length} installed global Skills in the registry`);
   for (const name of expectedSkills) assert(registry.skills.some((skill) => skill.name === name), `registry is missing ${name}`);
   const validator = run(path.join(home, ".codex", "hooks", "validate-methodology-routing.mjs"), [], envArgs);
-  assert(validator.status === 0 && validator.stdout.includes("PASS: 76 English rules"), `76-rule validation failed: ${validator.stderr || validator.stdout}`);
+  const ruleMap = JSON.parse(await readFile(path.join(home, ".codex/prompts/global-methodology-map.json"), "utf8"));
+  assert(validator.status === 0 && validator.stdout.includes(`PASS: ${ruleMap.ruleCount} English rules`), `published-rule validation failed: ${validator.stderr || validator.stdout}`);
   const contextInput = `${JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: "hello", cwd: REPOSITORY_ROOT })}\n`;
   const dispatcher = path.join(home, ".codex", "hooks", "hook-dispatch.mjs");
   const context = run(dispatcher, [], { ...envArgs, input: contextInput });
@@ -468,7 +469,7 @@ await writeFile(configPath, config);
     console.log(`PASS: full catalog fixture indexed ${fullManifest.skillCount}/${fullManifest.catalogSkillCount} Skills; total index bytes=${Buffer.byteLength(fullIndex)}; example route=resolving-merge-conflicts`);
   }
 
-  console.log("PASS: macOS one-click deployment, profile install, GraphToolCall Skill graph index and routing, global task_tree MCP, 25 owned Skills, global-only registry, system/task-tree/supply-chain routing, merge, manifest backup, credential isolation, 76-rule validation, adaptive scheduling contract, dispatcher overlap, failure visibility, idempotent update, check mode, and rollback.");
+  console.log("PASS: macOS one-click deployment, profile install, GraphToolCall Skill graph index and routing, global task_tree MCP, 26 owned Skills, global-only registry, system/task-tree/supply-chain routing, merge, manifest backup, credential isolation, published-rule validation, adaptive scheduling contract, dispatcher overlap, failure visibility, idempotent update, check mode, and rollback.");
 } finally {
   if(researchFixture)researchFixture.kill();
   await rm(root, { recursive: true, force: true });

@@ -1,0 +1,4 @@
+interface:
+  display_name: "保留目的的修改"
+  short_description: "修改前核实原目的与必要行为，修改后同时验证原有关键场景和新目标"
+  default_prompt: "使用 $preserve-purpose 修改现有内容，核实原本目的并验证保留行为与新目标。"

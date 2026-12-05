@@ -31,6 +31,7 @@ const GLOBAL_SKILLS = [
   "start-new-project",
   "systematic-debugging",
   "verify-before-completion",
+  "preserve-purpose",
   "write-pr-description",
   "task-tree-chain-run",
   "task-tree-core-state",

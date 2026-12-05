@@ -12,8 +12,8 @@ Find actionable defects introduced by the target diff. Prioritize user-visible b
 ## Workflow
 
 1. Freeze the review target: base, head, included local changes, and the user's intended outcome.
-2. Read the nearest instructions, changed files, direct consumers, and tests. Inspect surrounding code only when it changes the interpretation of the diff.
-3. Trace each changed behavior from input to observable output. Look for missing failure paths, stale consumers, unsafe defaults, compatibility breaks, and evidence gaps.
+2. Read the nearest instructions, changed files, direct consumers, and tests. Establish the original purpose, required behavior to retain, and intended behavior changes from their owning evidence; do not assume the old implementation is the specification. Inspect surrounding code only when it changes the interpretation of the diff.
+3. Trace each changed behavior from input to observable output. Verify both the retained purpose and the requested new outcome. Look for missing failure paths, stale consumers, unsafe defaults, compatibility breaks, and evidence gaps.
 4. Reproduce or prove each candidate finding with the narrowest available command, fixture, or code path. Do not report speculation as a defect.
 5. Assign `P0` through `P3` using the repository priority policy. Give each finding a tight location, trigger, impact, and remediation direction.
 6. Report findings first. If none remain, state that explicitly and list the surfaces actually reviewed and any unverified risks.

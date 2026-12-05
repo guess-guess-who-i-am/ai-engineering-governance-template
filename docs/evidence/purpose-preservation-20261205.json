@@ -1,0 +1,55 @@
+{
+  "schema": "purpose-preservation/v1",
+  "date": "2026-12-05",
+  "workflow": "preserve-purpose",
+  "routingCases": 39,
+  "routingGraphRequests": 38,
+  "existingRoutingCases": 26,
+  "contextTests": 45,
+  "repositoryOwnedSkills": 26,
+  "qualityGates": 15,
+  "installation": "clean-home install, update, global-only registry, one-click deployment, drift check and rollback passed",
+  "retainedBehavior": [
+    "Expert and MCP candidate budgets unchanged",
+    "Graph errors remain failures; no silent per-request fallback",
+    "Negated commands, quoted examples, explanations and new creation do not force the modification workflow",
+    "Original consumer-facing behavior and new requirements are verified separately"
+  ],
+  "regressionsReproduced": [
+    "A qualifying task lost its workflow when four graph candidates occupied the Skill slots",
+    "An exact capability match was removed by the lexical score filter",
+    "A preservation constraint containing without was mistaken for a negated modification"
+  ],
+  "unverified": [
+    "No claim of zero future bugs or a measured universal model-quality improvement",
+    "No whole-machine restart or remote deployment in this change"
+  ],
+  "globalConsumers": {
+    "queries": 8,
+    "workingDirectories": 3,
+    "allPassed": true,
+    "minSeconds": 0.15347054199992272,
+    "maxSeconds": 0.5558610829993995,
+    "dispatcher": {
+      "exitCode": 0,
+      "stderr": "",
+      "seconds": 0.1308765419998963,
+      "purposeAndContractPresent": true
+    }
+  },
+  "globalGraph": {
+    "toolCount": 19759,
+    "repositoryOwnedSkills": 26,
+    "otherOwnedSkills": 2,
+    "externalSkills": 15472,
+    "resourceModules": 4232,
+    "mcpTools": 27,
+    "containsGlobalPurposeEntry": true,
+    "candidateDefinitionsAndTopologyExactlyVerified": true
+  },
+  "deploymentLimitations": [
+    "Hot publication timed out during retrieval-cache initialization; verified graph was deployed with a managed service recovery.",
+    "Initial cold queries timed out. Final warm global query and dispatcher checks passed; cold-start latency and restart behavior are not a completed performance claim."
+  ],
+  "globalWorkflowSourceMatchesRepository": true
+}

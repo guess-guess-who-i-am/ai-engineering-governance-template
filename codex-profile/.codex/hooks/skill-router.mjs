@@ -90,9 +90,17 @@ function capabilityMatch(prompt, rule) {
   if (!rule || groups.some(key => !Array.isArray(rule[key]) || !rule[key].length ||
       rule[key].some(value => typeof value !== 'string' || !value.trim()))) return false;
   if (!Array.isArray(rule.exclude) || rule.exclude.some(value => typeof value !== 'string' || !value.trim())) return false;
-  return activeClauses(prompt).some(clause => !uncertainRequest(clause) &&
-    !rule.exclude.some(term => aliasMatch(clause, term)) &&
-    groups.every(key => rule[key].some(term => aliasMatch(clause, term))));
+  return activeClauses(prompt).some(clause => {
+    // A requested change may constrain what must remain unchanged. For routes
+    // that opt in, test intent before that suffix; keep the complete clause
+    // for exclusions. Leading negation still rejects.
+    const intent = rule.constraintSuffixes === true
+      ? clause.split(/\b(?:without|but\s+(?:do\s+not|don't|don’t))\b|(?:但|同时|并且|且)不要/i)[0]
+      : clause;
+    return !uncertainRequest(intent) &&
+      !rule.exclude.some(term => aliasMatch(clause, term)) &&
+      groups.every(key => rule[key].some(term => aliasMatch(intent, term)));
+  });
 }
 
 const ROUTE_CATEGORY_BUDGET = Object.freeze({ expert: 2, skill: 4, mcp: 2 });
@@ -302,7 +310,7 @@ async function graphCandidates(graphPath, query, pythonPath, indexerPath) {
     });
 }
 
-const actionRoutedSkills = new Set(["desktop-task-workflow", "skill-supply-chain-review"]);
+const actionRoutedSkills = new Set(["desktop-task-workflow", "skill-supply-chain-review", "preserve-purpose"]);
 
 function hasActionRoute(skill, query, aliases, capabilityRoutes) {
   const name = String(skill.name || "").toLocaleLowerCase();
@@ -378,13 +386,18 @@ export async function recommendResources(input, prompt, retrievalQuery = prompt)
   const skills = Array.isArray(registry.skills)
     ? registry.skills.filter((skill) => skill.source !== "external-library") : [];
   const scored = skills.filter(skill => hasActionRoute(skill, query, aliases, ruleDocument._capabilityRoutes))
-    .map((skill) => scoreSkill(skill, tokens, query, aliases)).filter((item) => item.score > 0);
+    .map((skill) => scoreSkill(skill, tokens, query, aliases))
+    .filter(item => item.score > 0 || capabilityMatch(retrievalQuery,
+      ruleDocument._capabilityRoutes?.[String(item.skill.name).toLocaleLowerCase()]));
   const indexerPath = path.join(codexRoot, "hooks", "graph_skill_index.py");
   const pythonPath = process.env.CODEX_GRAPH_TOOL_PYTHON || path.join(codexRoot, "tools", "graph-tool-call-venv", ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']));
   const graphScored = (await graphCandidates(registry.externalGraphPath, retrievalQuery, pythonPath, indexerPath))
     .filter(item => hasActionRoute(item.skill, query, aliases, ruleDocument._capabilityRoutes));
   scored.sort((a, b) => b.score - a.score || Number(a.skill.rank || 0) - Number(b.skill.rank || 0) || String(a.skill.name).localeCompare(String(b.skill.name)));
-  if (!graphScored.length && (!scored.length || scored[0].score < 6)) {
+  const direct = scored.filter(item => capabilityMatch(retrievalQuery,
+    ruleDocument._capabilityRoutes?.[String(item.skill.name).toLocaleLowerCase()]))
+    .map(item => ({ ...item, matches: ['capability subject + action + object'] }));
+  if (!graphScored.length && !direct.length && (!scored.length || scored[0].score < 6)) {
     return [];
   }
   // Lexical aliases and graph RRF scores have different scales. Preserve one
@@ -392,9 +405,6 @@ export async function recommendResources(input, prompt, retrievalQuery = prompt)
   // aliases are fallback evidence only: they must not consume task slots by
   // masquerading as explicit invocations. No type/name-specific rank bonuses.
   const explicit = [...scored, ...graphScored].filter(item => requestedSkill(prompt, item.skill.name));
-  const direct = scored.filter(item => capabilityMatch(retrievalQuery,
-    ruleDocument._capabilityRoutes?.[String(item.skill.name).toLocaleLowerCase()]))
-    .map(item => ({ ...item, matches: ['capability subject + action + object'] }));
   const minimum = Math.max(6, Math.floor((scored[0]?.score || 0) * 0.55));
   const ranked = [...explicit, ...direct, ...graphScored,
     ...scored.filter(item => item.score >= minimum)];
